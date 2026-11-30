@@ -184,3 +184,13 @@ What changed on the site:
 - The reading column is 40rem (640px), down from 65ch. Blockquotes are 28px italic at 1.3 line height, as pull quotes.
 
 This applies to every md post, not only the newest. The `serif` and `display` roles stay for the pages that list them.
+
+## 2026-11-30: Project Oracle, a one-day private page behind an access code
+`src/content/pages/project-oracle/` is an unlisted html page: no menu item, tile or sitemap entry, `noindex`, reachable only by its URL. Its content is shared under NDA and this repository is public, so the payload is encrypted rather than merely hidden. `index.html` holds only a small access-code prompt and one AES-256-GCM ciphertext, with the key derived from the code by PBKDF2-SHA256 (600,000 iterations). The page's 15 images are inlined into the ciphertext as data URIs, because the html shell's CSP allows images from `data:` and `blob:` only. In the browser the prompt decrypts the page and writes it over itself.
+
+Choices and limits:
+- The access code is not in the repository. Anyone holding the ciphertext can guess offline, so the code is a random 16-character string, not a word.
+- A code in the URL was not used. The payload runs in a sandboxed iframe with an opaque origin and cannot read the parent's address, so a token would need a change to the shared shell. The prompt is the whole mechanism.
+- The prompt uses a button and an Enter handler, not a `<form>`, because the shell's sandbox has no `allow-forms` and blocks submission.
+- The ciphertext stays in git history after the page is removed. Removing the folder takes the page offline; it does not make the ciphertext disappear, which is the reason for the strong code.
+- Remove `src/content/pages/project-oracle/` after the day is over.
