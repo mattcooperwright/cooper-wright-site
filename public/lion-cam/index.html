@@ -35,7 +35,7 @@ canvas.mirror{transform:scaleX(-1)}
 </div>
 <p id="msg">Turns your webcam into a talking lion or tiger. Video is processed on this computer and never uploaded.</p>
 <canvas id="c" class="mirror"></canvas>
-<video id="v" playsinline muted hidden></video>
+<video id="v" playsinline webkit-playsinline muted autoplay style="position:fixed;left:0;top:0;width:2px;height:2px;opacity:0;pointer-events:none"></video>
 
 <script type="module">
 import { FaceLandmarker, FilesetResolver } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs";
@@ -62,10 +62,17 @@ $('go').onclick = async () => {
       baseOptions: { modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task', delegate: d },
       runningMode: 'VIDEO', numFaces: 1, outputFaceBlendshapes: true
     });
-    try { lm = await FaceLandmarker.createFromOptions(files, opts('GPU')); }
+    try { lm = await Promise.race([FaceLandmarker.createFromOptions(files, opts('GPU')), new Promise((_, rej) => setTimeout(() => rej(new Error('gpu timeout')), 15000))]); }
     catch { lm = await FaceLandmarker.createFromOptions(files, opts('CPU')); }
-    video.srcObject = await navigator.mediaDevices.getUserMedia({ video: { width: 1280, height: 720, facingMode: 'user' }, audio: false });
-    await video.play();
+    msg.textContent = 'Starting camera...';
+    video.muted = true; video.setAttribute('playsinline', '');
+    video.srcObject = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: 'user' }, audio: false });
+    await new Promise((res, rej) => {
+      const t = setTimeout(() => rej(new Error('camera did not deliver video')), 10000);
+      const ok = () => { if (video.videoWidth) { clearTimeout(t); res(); } };
+      video.onloadedmetadata = ok; video.onplaying = ok; ok();
+      video.play().catch(() => {});
+    });
     cv.width = video.videoWidth; cv.height = video.videoHeight;
     cv.style.display = 'block'; $('go').hidden = true; $('pick').hidden = false;
     msg.textContent = '';
