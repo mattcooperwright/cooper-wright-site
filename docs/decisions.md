@@ -194,3 +194,10 @@ Choices and limits:
 - The prompt uses a button and an Enter handler, not a `<form>`, because the shell's sandbox has no `allow-forms` and blocks submission.
 - The ciphertext stays in git history after the page is removed. Removing the folder takes the page offline; it does not make the ciphertext disappear, which is the reason for the strong code.
 - Remove `src/content/pages/project-oracle/` after the day is over.
+
+## 2026-12-08: Lion Cam, a private test page in public/
+`public/lion-cam/index.html` is a webcam face filter (MediaPipe face landmarks, drawn on a canvas) added only to test that it works. It has no manifest, so no menu item, tile, sitemap or RSS entry, and carries `noindex`. It is reachable at `/lion-cam/` by URL only.
+
+It is a static file in `public/`, not an html page, because the html shell cannot run it. The shell's iframe has no `allow="camera"`, and its CSP is `connect-src 'none'`, which blocks the MediaPipe wasm and the face model download. Changing the shared shell would loosen the sandbox for every html page, so the page sits outside it.
+
+The page loads `@mediapipe/tasks-vision` 0.10.14 from cdn.jsdelivr.net and the face model from storage.googleapis.com at run time. It is the owner's file, kept verbatim apart from the `noindex` tag. Decide whether to keep those external requests, or self-host the model, before listing it anywhere.
