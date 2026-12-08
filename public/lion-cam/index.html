@@ -31,7 +31,7 @@ canvas.mirror{transform:scaleX(-1)}
     <button id="snap">Save photo</button>
   </span>
 </div>
-<p id="msg">Turns your webcam into a talking lion. Video is processed on this device and never uploaded.</p>
+<p id="msg">Turns your webcam into a talking lion in a cage. Video is processed on this device and never uploaded.</p>
 <canvas id="c" class="mirror"></canvas>
 <video id="v" playsinline webkit-playsinline muted autoplay style="position:fixed;left:0;top:0;width:2px;height:2px;opacity:0;pointer-events:none"></video>
 <p id="credit">Lion photo: <a href="https://commons.wikimedia.org/wiki/File:Male_lion_face.jpg">Male lion face</a> by Profberger, <a href="https://creativecommons.org/licenses/by/2.5/">CC BY 2.5</a>, via Wikimedia Commons. Cropped, masked and warped.</p>
@@ -43,8 +43,8 @@ const lerp = (a, b, t) => a + (b - a) * t;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const demo = location.hash === '#demo';
 let lm, lastT = -1;
-// ex,ey: midpoint between the eyes. ipd: eye distance. a: head roll. jaw, bl: 0..1. yaw: about -0.5..0.5.
-const S = { ex: 0, ey: 0, ipd: 100, a: 0, jaw: 0, bl: 0, yaw: 0, seen: false };
+const S = { ex: 0, ey: 0, ipd: 100, a: 0, jaw: 0, bl: 0, yaw: 0, seen: false, hx: 0, hy: 0, k: 1, ha: 0 };
+// ex,ey,ipd,a: where your face is in the camera. hx,hy,k,ha: where the lion's head is drawn in the scene.
 
 /* ---------- the lion photo and its mesh ----------
    The photo (1000 x 1500, levelled so the eyes and mouth are horizontal) is cut into a grid.
@@ -54,6 +54,9 @@ const S = { ex: 0, ey: 0, ipd: 100, a: 0, jaw: 0, bl: 0, yaw: 0, seen: false };
 const tex = new Image();
 const texReady = new Promise((res, rej) => { tex.onload = res; tex.onerror = () => rej(new Error('lion image failed to load')); });
 tex.src = '/lion-cam/lion.webp';
+
+const body = new Image();
+body.src = '/lion-cam/body.webp';
 
 const XS = [0, 140, 250, 356, 403, 440, 480, 550, 620, 669, 740, 840, 1000];
 // the lip line is not straight: it sits higher at the centre and droops toward the corners
@@ -80,12 +83,12 @@ function warp(x, y, lower) {
     dy += S.bl * 0.92 * (LID_LOW - LID_UP) * Math.min(1, we) * k;
   }
   if (lower) {
-    const wy = y <= 1200 ? 1 : Math.max(0, 1 - (y - 1200) / 220);
+    const wy = y <= 1110 ? 1 : 1 - clamp((y - 1110) / 310, 0, 1) ** 2 * (3 - 2 * clamp((y - 1110) / 310, 0, 1));
     const wx = clamp(1 - (Math.abs(x - MID) - 70) / 110, 0, 1);
     dy += S.jaw * JAW * wy * wx;
   }
-  const ux = dx - EX, uy = dy - EY, c = Math.cos(S.a), s = Math.sin(S.a), k = S.ipd * 1.1 / 315;
-  return [S.ex + k * (c * ux - s * uy), S.ey + k * (s * ux + c * uy)];
+  const ux = dx - EX, uy = dy - EY, c = Math.cos(S.ha), s = Math.sin(S.ha), k = S.k;
+  return [S.hx + k * (c * ux - s * uy), S.hy + k * (s * ux + c * uy)];
 }
 
 function tri(s0, s1, s2, d0, d1, d2) {
@@ -126,7 +129,7 @@ function tooth(base, tip, half, nx, ny) {
 
 function mouthInside() {
   if (S.jaw < .03) return;
-  const k = S.ipd * 1.1 / 315, c = Math.cos(S.a), s = Math.sin(S.a);
+  const k = S.k, c = Math.cos(S.ha), s = Math.sin(S.ha);
   const nx = c, ny = s, dx = -s, dy = c;                      // across and down, in canvas space
   ctx.save();
   ctx.beginPath();
@@ -139,7 +142,7 @@ function mouthInside() {
   g.addColorStop(0, '#120304'); g.addColorStop(.5, '#3a0a0e'); g.addColorStop(1, '#5a1118');
   ctx.fillStyle = g; ctx.fillRect(0, 0, cv.width, cv.height);
   // tongue
-  ctx.save(); ctx.translate(b[0] - dx * 6 * k, b[1] - dy * 6 * k); ctx.rotate(S.a);
+  ctx.save(); ctx.translate(b[0] - dx * 6 * k, b[1] - dy * 6 * k); ctx.rotate(S.ha);
   const tg = ctx.createRadialGradient(0, -gap * .1, 4, 0, 0, 130 * k);
   tg.addColorStop(0, '#d27a82'); tg.addColorStop(1, '#8a2f3a');
   ctx.fillStyle = tg; ctx.beginPath(); ctx.ellipse(0, 0, 105 * k, Math.min(gap * .75, 85 * k), 0, 0, 7); ctx.fill();
@@ -164,6 +167,124 @@ function drawLion() {
   mouthInside();
   mesh(up, 0, SPLIT);
   mesh(lo, SPLIT, NY - 1);
+}
+
+
+/* ---------- the scene: a dingy roadside-zoo cage ---------- */
+const rng = seed => () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+let bgCv, fgCv, sceneKey = '';
+const REST_Y = .37;                     // where the lion's eyes sit, as a fraction of the height
+
+function buildScene(W, H) {
+  const U = Math.min(H, W * 1.1), R = rng(11);
+  const mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+  bgCv = mk(W, H); const g = bgCv.getContext('2d');
+  const bh = Math.round(U / 7.5), bw = bh * 2, floorY = H * .8;
+  g.fillStyle = '#1d1f1b'; g.fillRect(0, 0, W, H);
+  // painted cinder blocks
+  for (let row = 0, y = -bh * .35; y < floorY; row++, y += bh) {
+    for (let x = -(row % 2) * bw / 2; x < W; x += bw) {
+      const v = Math.floor(R() * 24) - 8;
+      g.fillStyle = `rgb(${70 + v},${73 + v},${66 + v})`; g.fillRect(x + 2, y + 2, bw - 4, bh - 4);
+      const gg = g.createLinearGradient(0, y, 0, y + bh);
+      gg.addColorStop(0, 'rgba(255,255,255,.08)'); gg.addColorStop(1, 'rgba(0,0,0,.22)');
+      g.fillStyle = gg; g.fillRect(x + 2, y + 2, bw - 4, bh - 4);
+    }
+  }
+  // water stains running down the wall
+  for (let i = 0; i < 16; i++) {
+    const x = R() * W, w = 8 + R() * 40, gg = g.createLinearGradient(0, 0, 0, floorY);
+    gg.addColorStop(0, 'rgba(8,10,6,0)'); gg.addColorStop(.6, 'rgba(8,10,6,' + (.1 + R() * .2) + ')'); gg.addColorStop(1, 'rgba(8,10,6,.05)');
+    g.fillStyle = gg; g.fillRect(x, 0, w, floorY);
+  }
+  // concrete floor
+  const fg = g.createLinearGradient(0, floorY, 0, H); fg.addColorStop(0, '#463f33'); fg.addColorStop(1, '#201c16');
+  g.fillStyle = fg; g.fillRect(0, floorY, W, H - floorY);
+  const sh = g.createLinearGradient(0, floorY - U * .05, 0, floorY + U * .05); sh.addColorStop(0, 'rgba(0,0,0,0)'); sh.addColorStop(.5, 'rgba(0,0,0,.55)'); sh.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = sh; g.fillRect(0, floorY - U * .05, W, U * .1);
+  // chain link on the back wall, drawn small and scaled up so it is soft and out of focus
+  const m = mk(Math.ceil(W / 2), Math.ceil(H / 2)), mg = m.getContext('2d'), step = U / 32;
+  for (const [col, off, lw] of [['rgba(0,0,0,.6)', 1.5, 2.2], ['rgba(190,196,188,.5)', 0, 1.2]]) {
+    mg.strokeStyle = col; mg.lineWidth = lw; mg.beginPath();
+    for (let d = -m.height; d < m.width + m.height; d += step) {
+      mg.moveTo(d + off, 0); mg.lineTo(d + m.height + off, m.height);
+      mg.moveTo(d + off, m.height); mg.lineTo(d + m.height + off, 0);
+    }
+    mg.stroke();
+  }
+  g.globalAlpha = .6; g.drawImage(m, 0, 0, W, H); g.globalAlpha = 1;
+  // warm lamp overhead
+  const lamp = g.createRadialGradient(W * .5, H * .12, U * .05, W * .5, H * .3, Math.max(W, H) * .7);
+  lamp.addColorStop(0, 'rgba(255,205,130,.30)'); lamp.addColorStop(1, 'rgba(255,205,130,0)');
+  g.fillStyle = lamp; g.fillRect(0, 0, W, H);
+  // film grain
+  const id = g.getImageData(0, 0, W, H), d = id.data;
+  for (let i = 0; i < d.length; i += 4) { const n = (R() - .5) * 20; d[i] += n; d[i + 1] += n; d[i + 2] += n; }
+  g.putImageData(id, 0, 0);
+
+  // foreground: steel bars in front of everything, and a dark vignette over the whole scene
+  fgCv = mk(W, H); const f = fgCv.getContext('2d'), bwid = U * .026;
+  for (const px of [.05, .185, .815, .95]) {
+    const x = px * W - bwid / 2;
+    const sg = f.createLinearGradient(x + bwid, 0, x + bwid * 3, 0); sg.addColorStop(0, 'rgba(0,0,0,.3)'); sg.addColorStop(1, 'rgba(0,0,0,0)'); f.fillStyle = sg; f.fillRect(x + bwid, 0, bwid * 2, H);
+    const gr = f.createLinearGradient(x, 0, x + bwid, 0);
+    gr.addColorStop(0, '#050607'); gr.addColorStop(.28, '#838a8f'); gr.addColorStop(.55, '#2b3033'); gr.addColorStop(1, '#040505');
+    f.fillStyle = gr; f.fillRect(x, 0, bwid, H);
+  }
+  for (const py of [.03, .96]) {
+    const y = py * H - bwid * .6, gr = f.createLinearGradient(0, y, 0, y + bwid * 1.2);
+    gr.addColorStop(0, '#050607'); gr.addColorStop(.3, '#7a8186'); gr.addColorStop(.6, '#25292c'); gr.addColorStop(1, '#040505');
+    const rg = f.createLinearGradient(0, y + bwid * 1.2, 0, y + bwid * 3); rg.addColorStop(0, 'rgba(0,0,0,.3)'); rg.addColorStop(1, 'rgba(0,0,0,0)'); f.fillStyle = rg; f.fillRect(0, y + bwid * 1.2, W, bwid * 1.8);
+    f.fillStyle = gr; f.fillRect(0, y, W, bwid * 1.2);
+  }
+  const vg = f.createRadialGradient(W * .5, H * .42, U * .4, W * .5, H * .45, Math.max(W, H) * .78);
+  vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.65)');
+  f.fillStyle = vg; f.fillRect(0, 0, W, H);
+  sceneKey = W + 'x' + H;
+}
+
+// The head follows you, but much less than the camera sees you move, and it drifts back to centre.
+const home = { x: 0, y: 0, ipd: 1, set: false };
+function placeHead(W, H) {
+  const U = Math.min(H, W * 1.1), cw = video.videoWidth || W, ch = video.videoHeight || H;
+  if (S.seen) {
+    if (!home.set) { home.x = S.ex; home.y = S.ey; home.ipd = S.ipd; home.set = true; }
+    home.x = lerp(home.x, S.ex, .004); home.y = lerp(home.y, S.ey, .004); home.ipd = lerp(home.ipd, S.ipd, .004);
+  }
+  const dx = home.set ? (S.ex - home.x) / cw : 0, dy = home.set ? (S.ey - home.y) / ch : 0;
+  S.hx = W * (.5 + clamp(dx * 1.1, -.2, .2));
+  S.hy = H * (REST_Y + clamp(dy * .9, -.12, .12));
+  S.k = .000578 * U * clamp(Math.pow(home.set ? S.ipd / home.ipd : 1, .8), .8, 1.3);
+  S.ha = clamp(S.a, -.5, .5);
+}
+
+function drawBody(W, H, t) {
+  if (!body.complete || !body.naturalWidth) return;
+  const k = .000578 * Math.min(H, W * 1.1), top = H * REST_Y + 120 * k, ratio = body.naturalHeight / body.naturalWidth;
+  const bw = Math.max(W * 1.35, (H - top) / ratio * 1.04), bh = bw * ratio;
+  const breath = 1 + Math.sin(t * 1.5) * .006, sway = (S.hx - W * .5) * .12;
+  ctx.save();
+  ctx.translate(W * .5 + sway, H); ctx.scale(1, breath);
+  ctx.drawImage(body, -bw / 2, -bh * .99, bw, bh);
+  ctx.restore();
+  // shadow where the head sits on the body, and behind the head so its edge does not glow
+  ctx.save();
+  ctx.translate(S.hx, S.hy + 250 * S.k); ctx.scale(1, 1.25);
+  const sg = ctx.createRadialGradient(0, 0, 80 * S.k, 0, 0, 560 * S.k);
+  sg.addColorStop(0, 'rgba(0,0,0,.55)'); sg.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = sg; ctx.fillRect(-600 * S.k, -600 * S.k, 1200 * S.k, 1200 * S.k);
+  ctx.restore();
+}
+
+function drawScene(t) {
+  const W = cv.width, H = cv.height;
+  if (sceneKey !== W + 'x' + H) buildScene(W, H);
+  if (!S.seen) { S.jaw *= .9; S.yaw *= .9; S.bl = Math.max(0, Math.sin(t * 2.3) * 4 - 3.2); }   // idle lion keeps breathing and blinking
+  ctx.drawImage(bgCv, 0, 0);
+  placeHead(W, H);
+  drawBody(W, H, t);
+  drawLion();
+  ctx.drawImage(fgCv, 0, 0);
 }
 
 /* ---------- start up ---------- */
@@ -237,25 +358,21 @@ function track(now) {
 
 function loop(now) {
   requestAnimationFrame(loop);
-  ctx.drawImage(video, 0, 0, cv.width, cv.height);
   if (video.currentTime !== lastT) { lastT = video.currentTime; track(now); }
-  if (S.seen) drawLion();
+  drawScene(now / 1000);
 }
 
-/* ---------- #demo: no camera, a synthetic head, for checking the mask ---------- */
+/* ---------- #demo: no camera, a synthetic head, for checking the scene ---------- */
 if (demo) {
   texReady.then(() => {
-    cv.width = 1280; cv.height = 720; cv.style.display = 'block'; $('go').hidden = true; $('pick').hidden = false; msg.textContent = '';
-    const t0 = performance.now();
+    cv.width = location.search.includes('portrait') ? 720 : 1280; cv.height = location.search.includes('portrait') ? 1280 : 720;
+    cv.style.display = 'block'; $('go').hidden = true; $('pick').hidden = false; msg.textContent = '';
+    const t0 = performance.now(), f = location.search.match(/t=([\d.]+)/);
     const frame = () => {
       requestAnimationFrame(frame);
-      const t = (performance.now() - t0) / 1000;
-      const g = ctx.createLinearGradient(0, 0, 0, cv.height); g.addColorStop(0, '#6b7b86'); g.addColorStop(1, '#2c333a');
-      ctx.fillStyle = g; ctx.fillRect(0, 0, cv.width, cv.height);
-      const f = location.search.match(/t=([\d.]+)/);
-      const tt = f ? +f[1] : t;
-      Object.assign(S, { ex: 640, ey: 300, ipd: 150, a: Math.sin(tt * .7) * .12, jaw: location.search.includes('open') ? .9 : (Math.sin(tt * 1.6) + 1) / 2, bl: location.search.includes('blink') ? 1 : Math.max(0, Math.sin(tt * 2.1) * 3 - 2.2), yaw: Math.sin(tt * .5) * .3, seen: true });
-      drawLion();
+      const t = f ? +f[1] : (performance.now() - t0) / 1000;
+      Object.assign(S, { ex: cv.width / 2 + Math.sin(t * .8) * 60, ey: cv.height * .4, ipd: 150, a: Math.sin(t * .7) * .12, jaw: location.search.includes('open') ? .9 : (Math.sin(t * 1.6) + 1) / 2, bl: location.search.includes('blink') ? 1 : Math.max(0, Math.sin(t * 2.1) * 3 - 2.2), yaw: Math.sin(t * .5) * .3, seen: true });
+      drawScene(t);
     };
     frame();
   });
