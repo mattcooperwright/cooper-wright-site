@@ -196,8 +196,12 @@ Choices and limits:
 - Remove `src/content/pages/project-oracle/` after the day is over.
 
 ## 2026-12-08: Lion Cam, a private test page in public/
-`public/lion-cam/index.html` is a webcam face filter (MediaPipe face landmarks, drawn on a canvas) added only to test that it works. It has no manifest, so no menu item, tile, sitemap or RSS entry, and carries `noindex`. It is reachable at `/lion-cam/` by URL only.
+`public/lion-cam/index.html` is a webcam filter that puts a photographic lion on the viewer's face, added to test that it works. It has no manifest, so no menu item, tile, sitemap or RSS entry, and carries `noindex`. It is reachable at `/lion-cam/` by URL only.
 
 It is a static file in `public/`, not an html page, because the html shell cannot run it. The shell's iframe has no `allow="camera"`, and its CSP is `connect-src 'none'`, which blocks the MediaPipe wasm and the face model download. Changing the shared shell would loosen the sandbox for every html page, so the page sits outside it.
 
-The page loads `@mediapipe/tasks-vision` 0.10.14 from cdn.jsdelivr.net and the face model from storage.googleapis.com at run time. It is the owner's file, kept verbatim apart from the `noindex` tag. Decide whether to keep those external requests, or self-host the model, before listing it anywhere.
+How it works: MediaPipe Face Landmarker tracks the eyes, head roll, head turn, blinks and jaw. A single lion photo, `lion.webp` (1000 x 1500, levelled and cut out with a feathered alpha mask), is split into a grid. Each frame the grid points are moved by the tracking and the cells are redrawn with canvas 2D affine transforms. Blinks squash the eye rows toward the lower lid. The lower jaw is a second mesh that drops with the `jawOpen` score, and the gap is filled with a drawn mouth interior, tongue and fangs. Head turn slides the central features across the mane. `#demo` (optionally `?open`, `?blink`, `?t=1`) runs it on a synthetic head with no camera, which is how the mask and warp were checked.
+
+The photo is "Male lion face" by Profberger, CC BY 2.5, from Wikimedia Commons. The licence needs attribution, so the page carries a credit line with links to the file page and the licence. The photo is a three-quarter view with a closed mouth, so the warp straightens it and the mouth interior is drawn, not photographed. A frontal photo with an open mouth would look better.
+
+The page still loads `@mediapipe/tasks-vision` 0.10.14 from cdn.jsdelivr.net and the face model from storage.googleapis.com at run time. Decide whether to keep those external requests, or self-host the model, before listing it anywhere.
