@@ -216,3 +216,10 @@ Per-animal geometry: every photo is levelled and scaled in a scratch pipeline so
 Photos, all from Wikimedia Commons, with a credit line per animal on the page: lion by Profberger (CC BY 2.5), snow leopard by Eric Kilby (CC BY-SA 2.0), lioness by Timothy A. Gonsalves (CC BY-SA 4.0), puma by Charles J. Sharp (CC BY-SA 4.0), tiger by Dcoetzee (CC0). The share-alike licences apply to the derived head and body images, so those files stay under the same licence. The page itself is unlisted and carries `noindex`.
 
 Known limits: the snow leopard and puma source photos are cropped at the shoulder, so their cut-outs read as soft rectangles. The tiger photo is a three-quarter view, so the warp straightens it more than the others. Not yet tried on a real camera.
+
+## 2026-12-09: Lion Cam, generated heads and backdrops first in the cycle
+The owner supplied five generated head portraits (lion, snow leopard, tiger, lioness, puma) and five generated backdrops (cage, snow, jungle, savanna, canyon). They are now the first five stops when swiping, and the five Wikimedia-photo animals follow, named with "(photo)" so the two sets can be told apart.
+
+The portraits are front-on, level and shot against a plain grey backdrop, so each goes through the same pipeline as the photos: levelled and scaled so the eyes land on the shared points, then cut out by keying the grey (flood fill from the border over smooth, low-saturation pixels, which also works for the snow leopard's grey fur) and faded into a body layer cut from its own chest. Backdrops are drawn cover-fit with a light vignette by a `photo` scene, so there is no foreground layer: the bars are part of each image. The generated images carry no third-party licence, so their credit line just says they are generated.
+
+The photo-based animals and their Wikimedia credits are unchanged.
