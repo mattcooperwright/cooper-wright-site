@@ -87,13 +87,13 @@ function useGeo(g) {
 const splitY = x => { for (let i = 0; i < XS.length - 1; i++) if (x <= XS[i + 1]) return lerp(SPLITY[i], SPLITY[i + 1], (x - XS[i]) / (XS[i + 1] - XS[i])); return SPLITY[XS.length - 1]; };
 const ys = (i, j) => j === SPLIT ? SPLITY[i] : YS[j];
 
-const AI = (id, name, geo, scale) => ({ id: id + '-ai', name, scene: 'photo', ai: true, head: id + '-ai.webp', body: id + '-ai-body.webp', bg: id + '-ai-bg.webp', bodyW: .6, scale, geo: makeGeo(geo) });
+const AI = (id, name, geo, scale) => ({ id: id + '-ai', name, scene: 'photo', ai: true, head: id + '-ai.webp', body: id + '-ai-body.webp', bg: id + '-ai-bg.webp', bodyW: .4, scale, geo: makeGeo(geo) });
 const ANIMALS = [
-  AI('lion', 'Lion', { noseY: 866, mouthY: 986, chinY: 1124, mouthX: 519, mh: 108, lidUp: 561, lidLow: 621 }, .95),
-  AI('snow-leopard', 'Snow leopard', { noseY: 822, mouthY: 918, chinY: 1004, mouthX: 517, mh: 115, lidUp: 561, lidLow: 621 }, 1),
-  AI('tiger', 'Tiger', { noseY: 870, mouthY: 974, chinY: 1079, mouthX: 518, mh: 120, lidUp: 561, lidLow: 621 }, 1),
-  AI('lioness', 'Lioness', { noseY: 859, mouthY: 976, chinY: 1114, mouthX: 519, mh: 125, lidUp: 561, lidLow: 621 }, 1),
-  AI('puma', 'Puma', { noseY: 822, mouthY: 926, chinY: 1034, mouthX: 514, mh: 105, lidUp: 561, lidLow: 621 }, 1),
+  AI('lion', 'Lion', { noseY: 866, mouthY: 986, chinY: 1124, mouthX: 519, mh: 108, lidUp: 561, lidLow: 621 }, .85),
+  AI('snow-leopard', 'Snow leopard', { noseY: 822, mouthY: 918, chinY: 1004, mouthX: 517, mh: 115, lidUp: 561, lidLow: 621 }, .9),
+  AI('tiger', 'Tiger', { noseY: 870, mouthY: 974, chinY: 1079, mouthX: 518, mh: 120, lidUp: 561, lidLow: 621 }, .9),
+  AI('lioness', 'Lioness', { noseY: 859, mouthY: 976, chinY: 1114, mouthX: 519, mh: 125, lidUp: 561, lidLow: 621 }, .9),
+  AI('puma', 'Puma', { noseY: 822, mouthY: 926, chinY: 1034, mouthX: 514, mh: 105, lidUp: 561, lidLow: 621 }, .9),
   { id: 'lion', name: 'Lion (photo)', scene: 'cage', head: 'lion.webp', body: 'body.webp', geo: LION_GEO, scale: 1,
     credit: 'Lion: <a href="https://commons.wikimedia.org/wiki/File:Male_lion_face.jpg">Male lion face</a> by Profberger, <a href="https://creativecommons.org/licenses/by/2.5/">CC BY 2.5</a>' },
   { id: 'snow-leopard', name: 'Snow leopard (photo)', scene: 'snow', head: 'snow-leopard.webp', body: 'snow-leopard-body.webp', scale: 1.1, bodyW: .6,
@@ -305,7 +305,7 @@ function drawBody(W, H, t) {
   const body = cur.bodyImg;
   if (!ok(body)) return;
   const k = .000578 * Math.min(H, W * 1.1), top = H * REST_Y + 120 * k, ratio = body.naturalHeight / body.naturalWidth;
-  const bw = Math.max(W * 1.35 * (cur.bodyW || 1), (H - top) / ratio * 1.04), bh = bw * ratio;
+  const bw = cur.ai ? W * 1.35 * cur.bodyW : Math.max(W * 1.35 * (cur.bodyW || 1), (H - top) / ratio * 1.04), bh = cur.ai ? Math.max(bw * ratio, (H - top) * 1.02) : bw * ratio;
   const breath = 1 + Math.sin(t * 1.5) * .006, sway = (S.hx - W * .5) * .12;
   ctx.save();
   ctx.translate(W * .5 + sway, H); ctx.scale(1, breath);
