@@ -19,7 +19,7 @@ button.on{border-color:var(--on)}
 #msg{margin:0;max-width:44ch;text-align:center;opacity:.85}
 #credit{margin:0;max-width:60ch;text-align:center;font-size:12px;opacity:.55}
 #credit a{color:inherit}
-#animal{display:inline-block;min-width:9ch;text-align:center}
+#animal{display:inline-block;min-width:14ch;text-align:center}
 canvas{touch-action:pan-y;display:none;max-width:100%;max-height:calc(100vh - 130px);border-radius:12px;background:#000}
 canvas.mirror{transform:scaleX(-1)}
 </style>
@@ -87,22 +87,28 @@ function useGeo(g) {
 const splitY = x => { for (let i = 0; i < XS.length - 1; i++) if (x <= XS[i + 1]) return lerp(SPLITY[i], SPLITY[i + 1], (x - XS[i]) / (XS[i + 1] - XS[i])); return SPLITY[XS.length - 1]; };
 const ys = (i, j) => j === SPLIT ? SPLITY[i] : YS[j];
 
+const AI = (id, name, geo, scale) => ({ id: id + '-ai', name, scene: 'photo', ai: true, head: id + '-ai.webp', body: id + '-ai-body.webp', bg: id + '-ai-bg.webp', bodyW: .6, scale, geo: makeGeo(geo) });
 const ANIMALS = [
-  { id: 'lion', name: 'Lion', scene: 'cage', head: 'lion.webp', body: 'body.webp', geo: LION_GEO, scale: 1,
+  AI('lion', 'Lion', { noseY: 866, mouthY: 986, chinY: 1124, mouthX: 519, mh: 108, lidUp: 561, lidLow: 621 }, .95),
+  AI('snow-leopard', 'Snow leopard', { noseY: 822, mouthY: 918, chinY: 1004, mouthX: 517, mh: 115, lidUp: 561, lidLow: 621 }, 1),
+  AI('tiger', 'Tiger', { noseY: 870, mouthY: 974, chinY: 1079, mouthX: 518, mh: 120, lidUp: 561, lidLow: 621 }, 1),
+  AI('lioness', 'Lioness', { noseY: 859, mouthY: 976, chinY: 1114, mouthX: 519, mh: 125, lidUp: 561, lidLow: 621 }, 1),
+  AI('puma', 'Puma', { noseY: 822, mouthY: 926, chinY: 1034, mouthX: 514, mh: 105, lidUp: 561, lidLow: 621 }, 1),
+  { id: 'lion', name: 'Lion (photo)', scene: 'cage', head: 'lion.webp', body: 'body.webp', geo: LION_GEO, scale: 1,
     credit: 'Lion: <a href="https://commons.wikimedia.org/wiki/File:Male_lion_face.jpg">Male lion face</a> by Profberger, <a href="https://creativecommons.org/licenses/by/2.5/">CC BY 2.5</a>' },
-  { id: 'snow-leopard', name: 'Snow leopard', scene: 'snow', head: 'snow-leopard.webp', body: 'snow-leopard-body.webp', scale: 1.1, bodyW: .6,
+  { id: 'snow-leopard', name: 'Snow leopard (photo)', scene: 'snow', head: 'snow-leopard.webp', body: 'snow-leopard-body.webp', scale: 1.1, bodyW: .6,
     geo: makeGeo({ noseY: 795, mouthY: 871, chinY: 955, mouthX: 491, mh: 120, lidUp: 561, lidLow: 621 }),
     credit: 'Snow leopard: <a href="https://commons.wikimedia.org/wiki/File:Snow_Leopard_Serious_Face_Closeup_(18216598221).jpg">Snow Leopard Serious Face Closeup</a> by Eric Kilby, <a href="https://creativecommons.org/licenses/by-sa/2.0/">CC BY-SA 2.0</a>' },
-  { id: 'tiger', name: 'Tiger', scene: 'jungle', head: 'tiger.webp', body: 'tiger-body.webp', scale: 1.0, bodyW: .8, geo: makeGeo({ noseY: 960, mouthY: 1095, chinY: 1214, mouthX: 562, mh: 130, lidUp: 561, lidLow: 621 }), credit: 'Photo by Dcoetzee (CC0)' },
-  { id: 'lioness', name: 'Lioness', scene: 'savanna', head: 'lioness.webp', body: 'lioness-body.webp', scale: 1.05, bodyW: .8,
+  { id: 'tiger', name: 'Tiger (photo)', scene: 'jungle', head: 'tiger.webp', body: 'tiger-body.webp', scale: 1.0, bodyW: .8, geo: makeGeo({ noseY: 960, mouthY: 1095, chinY: 1214, mouthX: 562, mh: 130, lidUp: 561, lidLow: 621 }), credit: 'Photo by Dcoetzee (CC0)' },
+  { id: 'lioness', name: 'Lioness (photo)', scene: 'savanna', head: 'lioness.webp', body: 'lioness-body.webp', scale: 1.05, bodyW: .8,
     geo: makeGeo({ noseY: 883, mouthY: 984, chinY: 1100, mouthX: 479, mh: 135 }),
     credit: 'Lioness: <a href="https://commons.wikimedia.org/wiki/File:Portrait_Lioness_Flies_Serengeti_Nov26_A7CR_16359.jpg">Portrait Lioness Flies Serengeti</a> by Timothy A. Gonsalves, <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>' },
-  { id: 'puma', name: 'Puma', scene: 'canyon', head: 'puma.webp', body: 'puma-body.webp', scale: 1.0, bodyW: .8,
+  { id: 'puma', name: 'Puma (photo)', scene: 'canyon', head: 'puma.webp', body: 'puma-body.webp', scale: 1.0, bodyW: .8,
     geo: makeGeo({ noseY: 914, mouthY: 991, chinY: 1068, mouthX: 525, mh: 95, lidUp: 563, lidLow: 620 }),
     credit: 'Puma: <a href="https://commons.wikimedia.org/wiki/File:Puma_(Puma_concolor_concolor)_female_Leona_Amarga_6.jpg">Puma (Puma concolor concolor) female Leona Amarga 6</a> by Charles J. Sharp, <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>' }
 ];
 const load = src => { const i = new Image(); i.src = '/lion-cam/' + src; return i; };
-for (const A of ANIMALS) { A.tex = load(A.head); A.bodyImg = load(A.body); }
+for (const A of ANIMALS) { A.tex = load(A.head); A.bodyImg = load(A.body); if (A.bg) A.bgImg = load(A.bg); }
 const texReady = new Promise((res, rej) => { ANIMALS[0].tex.onload = res; ANIMALS[0].tex.onerror = () => rej(new Error('lion image failed to load')); });
 let idx = 0, cur = ANIMALS[0];
 window.addEventListener('DOMContentLoaded', () => { $('credit').innerHTML = creditFor(ANIMALS[0]); });
@@ -486,9 +492,26 @@ function buildCanyon(W, H) {
   return { bg, fg, anim: (c, w, h, t) => dust(c, w, h, t, p => `rgba(255,215,160,${.18 + .3 * Math.abs(Math.sin(t * .8 + p.ph))})`) };
 }
 
-const THEMES = { cage: buildCage, snow: buildSnow, jungle: buildJungle, savanna: buildSavanna, canyon: buildCanyon };
+// A generated backdrop: covers the canvas, darkened a little toward the edges. Falls back to dark grey until the image arrives.
+function buildPhoto(A, W, H) {
+  const bg = mk(W, H), g = bg.getContext('2d'), img = A.bgImg;
+  g.fillStyle = '#1b1b1b'; g.fillRect(0, 0, W, H);
+  if (ok(img)) {
+    const s = Math.max(W / img.naturalWidth, H / img.naturalHeight), w = img.naturalWidth * s, h = img.naturalHeight * s;
+    g.drawImage(img, (W - w) / 2, (H - h) / 2, w, h);
+    vignette(g, W, H, Math.min(H, W * 1.1), '0,0,0', .4);
+  }
+  return { bg, fg: mk(W, H), ready: ok(img) };
+}
+const THEMES = {  cage: buildCage, snow: buildSnow, jungle: buildJungle, savanna: buildSavanna, canyon: buildCanyon };
 const sceneCache = new Map();
-const getScene = (A, W, H) => { const k = A.scene + W + 'x' + H; if (!sceneCache.has(k)) sceneCache.set(k, THEMES[A.scene](W, H)); return sceneCache.get(k); };
+const getScene = (A, W, H) => {
+  if (A.scene === 'photo') {   // not cached until its backdrop has loaded
+    const k = A.id + W + 'x' + H, c = sceneCache.get(k); if (c) return c;
+    const sc = buildPhoto(A, W, H); if (sc.ready) sceneCache.set(k, sc); return sc;
+  }
+  const k = A.scene + W + 'x' + H; if (!sceneCache.has(k)) sceneCache.set(k, THEMES[A.scene](W, H)); return sceneCache.get(k);
+};
 
 function renderScene(A, target, t) {
   const W = cv.width, H = cv.height, sc = getScene(A, W, H);
@@ -511,7 +534,7 @@ function go(dir) {
   $('animal').textContent = ANIMALS[idx].name;
   $('credit').innerHTML = creditFor(ANIMALS[idx]);
 }
-const creditFor = A => (A.credit || '') + ', via Wikimedia Commons. Cropped, masked and warped.';
+const creditFor = A => A.ai ? 'Generated images, cut out and warped.' : (A.credit || '') + ', via Wikimedia Commons. Cropped, masked and warped.';
 function drawScene(now, t) {
   const W = cv.width, H = cv.height;
   if (!S.seen) { S.jaw *= .9; S.yaw *= .9; S.bl = Math.max(0, Math.sin(t * 2.3) * 4 - 3.2); }   // an idle animal keeps breathing and blinking
