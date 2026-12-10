@@ -28,5 +28,13 @@
   html {
     /* Never fake bold or italic: a role shows only the weights and styles it ships. */
     font-synthesis: none;
+    /* Phones: never let anything wider than the screen make the browser zoom the page
+       out, and stop iOS inflating text size to compensate (2026-12-10). */
+    overflow-x: clip;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+  body {
+    overflow-x: clip;
   }
 }
